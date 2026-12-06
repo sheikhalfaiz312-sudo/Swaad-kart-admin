@@ -70,95 +70,107 @@
 </div>
 
 <script>
-  const DB = "https://firebaseio.com";
-  let riders = [];
+const DB = "https://firebaseio.com";
+let riders = [];
 
-  function tab(id, el) {
-    ['t1','t2','t3','t4'].forEach(x => document.getElementById(x).style.display = 'none');
-    document.getElementById(id).style.display = 'block';
-    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
-    el.classList.add('active');
-    loadAll();
-  }
-
-  async function api(path, method = 'GET', body = null) {
-    const opt = { method, headers: { 'Content-Type': 'application/json' } };
-    if (body) opt.body = JSON.stringify(body);
-    const r = await fetch(`${DB}/${path}.json`, opt);
-    return r.json();
-  }
-
-  async function loadAll() {
-    const [rD, hD, mD, oD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders')]);
-    riders = [];
-    const rL = document.getElementById('rList'); rL.innerHTML = '';
-    if (rD) Object.keys(rD).forEach(k => {
-      riders.push(rD[k].name);
-      rL.innerHTML += `<p>🛵 <b>${rD[k].name}</b> (${rD[k].phone}) | पास: ${rD[k].pass} <button onclick="del('riders/${k}')">X</button></p>`;
-    });
-
-    const hL = document.getElementById('hList'), sel = document.getElementById('mHot');
-    hL.innerHTML = ''; sel.innerHTML = '<option value="SwadKart Personal Kitchen">⭐ SwadKart Personal Kitchen</option>';
-    if (hD) Object.keys(hD).forEach(k => {
-      sel.innerHTML += `<option value="${hD[k].name}">🏨 ${hD[k].name}</option>`;
-      hL.innerHTML += `<p>🏨 <b>${hD[k].name}</b> (${hD[k].commission}%) | पास: ${hD[k].pass} <button onclick="del('hotels/${k}')">X</button></p>`;
-    });
-
-    const mL = document.getElementById('mList'); mL.innerHTML = '';
-    if (mD) Object.keys(mD).forEach(k => {
-      mL.innerHTML += `<p><b>${mD[k].name}</b> - ₹${mD[k].price} (${mD[k].hotelName}) <button onclick="del('menu/${k}')">X</button></p>`;
-    });
-
-    const oL = document.getElementById('oList'); oL.innerHTML = '';
-    if (!oD) { oL.innerHTML = '<div class="box">अभी कोई ऑर्डर नहीं है।</div>'; return; }
-    let sal = 0, pro = 0, ks = Object.keys(oD);
-    ks.reverse().forEach(k => {
-      const o = oD[k]; sal += Number(o.totalAmount || 0);
-      const isP = o.items && o.items[0] && o.items[0].kitchen.includes('SwadKart');
-      pro += isP ? Number(o.totalAmount || 0) : Math.round(Number(o.totalAmount || 0) * 0.15);
-      const it = (o.items || []).map(i => `${i.name} (${i.kitchen}) - ₹${i.price}`).join('<br>');
-      const ro = riders.map(r => `<option value="${r}" ${o.deliveryBoy===r?'selected':''}>🛵 ${r}</option>`).join('');
-      oL.innerHTML += `<div class="order-card"><b>👤 ${o.customerName}</b> [${o.status}]<p>📞 ${o.customerPhone} | 📍 ${o.address}</p><div style="background:#f8f9fa;padding:6px">${it}</div><p style="color:#2ed573;font-weight:bold">बिल: ₹${o.totalAmount}</p><select onchange="setR('${k}',this.value)"><option value="">-- राइडर चुनें --</option>${ro}</select><div style="display:flex;gap:5px;margin-top:6px"><button style="flex:1;padding:8px;background:#1e90ff;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Accepted')">Accept</button><button style="flex:1;padding:8px;background:#ffa502;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Out for Delivery')">भेजें</button><button style="flex:1;padding:8px;background:#2ed573;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Delivered')">Delivered</button></div></div>`;
-    });
-    document.getElementById('sOrd').innerText = ks.length;
-    document.getElementById('sSal').innerText = '₹' + sal;
-    document.getElementById('sPro').innerText = '₹' + pro;
-  }
-
-  async function st(k, status) { await api('orders/' + k, 'PATCH', { status }); loadAll(); }
-  async function setR(k, deliveryBoy) { await api('orders/' + k, 'PATCH', { deliveryBoy, status: 'Out for Delivery' }); loadAll(); }
-  async function del(p) { if (confirm('हटाएं?')) { await api(p, 'DELETE'); loadAll(); } }
-
-  async function saveHotel() {
-    const name = document.getElementById('hNam').value.trim(), phone = document.getElementById('hPho').value.trim(), commission = Number(document.getElementById('hCom').value) || 15, pass = document.getElementById('hPas').value.trim();
-    if (!name || !phone || !pass) return alert('सभी जानकारी भरें!');
-    await api('hotels', 'POST', { name, phone, commission, pass });
-    alert('✅ होटल जुड़ गया!');
-    ['hNam','hPho','hCom','hPas'].forEach(i => document.getElementById(i).value = '');
-    loadAll();
-  }
-
-  async function saveRider() {
-    const name = document.getElementById('rNam').value.trim(), phone = document.getElementById('rPho').value.trim(), pass = document.getElementById('rPas').value.trim();
-    if (!name || !phone || !pass) return alert('सभी जानकारी भरें!');
-    await api('riders', 'POST', { name, phone, pass });
-    alert('✅ राइडर जुड़ गया!');
-    ['rNam','rPho','rPas'].forEach(i => document.getElementById(i).value = '');
-    loadAll();
-  }
-
-  async function saveMenu() {
-    const hotelName = document.getElementById('mHot').value, category = document.getElementById('mCat').value, name = document.getElementById('mNam').value.trim(), desc = document.getElementById('mDes').value.trim(), price = Number(document.getElementById('mPri').value), image = document.getElementById('mImg').value.trim();
-    if (!name || !price) return alert('नाम और कीमत भरें!');
-    await api('menu', 'POST', { type: hotelName.includes('SwadKart')?'Personal Kitchen':'Partner Hotel', hotelName, category, name, desc: desc||'ताज़ा खाना', price, image });
-    alert('✅ खाना जुड़ गया!');
-    ['mNam','mDes','mPri','mImg'].forEach(i => document.getElementById(i).value = '');
-    loadAll();
-  }
-
+function tab(id, el) {
+  ['t1','t2','t3','t4'].forEach(x => document.getElementById(x).style.display = 'none');
+  document.getElementById(id).style.display = 'block';
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  el.classList.add('active');
   loadAll();
-  setInterval(loadAll, 8000);
+}
+
+async function api(p, m='GET', b=null) {
+  const o = { method: m, headers: {'Content-Type':'application/json'} };
+  if(b) o.body = JSON.stringify(b);
+  const r = await fetch(`${DB}/${p}.json`, o);
+  return r.json();
+}
+
+async function saveRider() {
+  const name = document.getElementById('rNam').value.trim();
+  const phone = document.getElementById('rPho').value.trim();
+  const pass = document.getElementById('rPas').value.trim();
+  if(!name || !phone || !pass) return alert('सब भरें!');
+  await api('riders', 'POST', {name, phone, pass});
+  alert('✅ राइडर जुड़ गया!');
+  document.getElementById('rNam').value = '';
+  document.getElementById('rPho').value = '';
+  document.getElementById('rPas').value = '';
+  loadAll();
+}
+
+async function saveHotel() {
+  const name = document.getElementById('hNam').value.trim();
+  const phone = document.getElementById('hPho').value.trim();
+  const commission = Number(document.getElementById('hCom').value) || 15;
+  const pass = document.getElementById('hPas').value.trim();
+  if(!name || !phone || !pass) return alert('सब भरें!');
+  await api('hotels', 'POST', {name, phone, commission, pass});
+  alert('✅ होटल जुड़ गया!');
+  document.getElementById('hNam').value = '';
+  document.getElementById('hPho').value = '';
+  document.getElementById('hCom').value = '';
+  document.getElementById('hPas').value = '';
+  loadAll();
+}
+
+async function saveMenu() {
+  const hotelName = document.getElementById('mHot').value;
+  const category = document.getElementById('mCat').value;
+  const name = document.getElementById('mNam').value.trim();
+  const desc = document.getElementById('mDes').value.trim();
+  const price = Number(document.getElementById('mPri').value);
+  const image = document.getElementById('mImg').value.trim();
+  if(!name || !price) return alert('नाम और कीमत भरें!');
+  await api('menu', 'POST', {type: hotelName.includes('SwadKart')?'Personal Kitchen':'Partner Hotel', hotelName, category, name, desc: desc||'ताज़ा खाना', price, image});
+  alert('✅ खाना जुड़ गया!');
+  document.getElementById('mNam').value = '';
+  document.getElementById('mDes').value = '';
+  document.getElementById('mPri').value = '';
+  document.getElementById('mImg').value = '';
+  loadAll();
+}
+
+async function del(p) { if(confirm('हटाएं?')) { await api(p, 'DELETE'); loadAll(); } }
+async function st(k, status) { await api('orders/'+k, 'PATCH', {status}); loadAll(); }
+async function setR(k, deliveryBoy) { await api('orders/'+k, 'PATCH', {deliveryBoy, status:'Out for Delivery'}); loadAll(); }
+
+async function loadAll() {
+  const [rD, hD, mD, oD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders')]);
+  riders = [];
+  const rL = document.getElementById('rList'); rL.innerHTML = '';
+  if(rD) Object.keys(rD).forEach(k => {
+    riders.push(rD[k].name);
+    rL.innerHTML += `<p>🛵 <b>${rD[k].name}</b> (${rD[k].phone}) | पास: ${rD[k].pass} <button onclick="del('riders/${k}')">X</button></p>`;
+  });
+  const hL = document.getElementById('hList'), sel = document.getElementById('mHot');
+  hL.innerHTML = ''; sel.innerHTML = '<option value="SwadKart Personal Kitchen">⭐ SwadKart Personal Kitchen</option>';
+  if(hD) Object.keys(hD).forEach(k => {
+    sel.innerHTML += `<option value="${hD[k].name}">🏨 ${hD[k].name}</option>`;
+    hL.innerHTML += `<p>🏨 <b>${hD[k].name}</b> (${hD[k].commission}%) | पास: ${hD[k].pass} <button onclick="del('hotels/${k}')">X</button></p>`;
+  });
+  const mL = document.getElementById('mList'); mL.innerHTML = '';
+  if(mD) Object.keys(mD).forEach(k => {
+    mL.innerHTML += `<p><b>${mD[k].name}</b> - ₹${mD[k].price} (${mD[k].hotelName}) <button onclick="del('menu/${k}')">X</button></p>`;
+  });
+  const oL = document.getElementById('oList'); oL.innerHTML = '';
+  if(!oD) { oL.innerHTML = '<div class="box">अभी कोई ऑर्डर नहीं है।</div>'; return; }
+  let sal = 0, pro = 0, ks = Object.keys(oD);
+  ks.reverse().forEach(k => {
+    const o = oD[k]; sal += Number(o.totalAmount || 0);
+    const isP = o.items && o.items[0] && o.items[0].kitchen.includes('SwadKart');
+    pro += isP ? Number(o.totalAmount || 0) : Math.round(Number(o.totalAmount || 0) * 0.15);
+    const it = (o.items || []).map(i => `${i.name} (${i.kitchen}) - ₹${i.price}`).join('<br>');
+    const ro = riders.map(r => `<option value="${r}" ${o.deliveryBoy===r?'selected':''}>🛵 ${r}</option>`).join('');
+    oL.innerHTML += `<div class="order-card"><b>👤 ${o.customerName}</b> [${o.status}]<p>📞 ${o.customerPhone} | 📍 ${o.address}</p><div style="background:#f8f9fa;padding:6px">${it}</div><p style="color:#2ed573;font-weight:bold">बिल: ₹${o.totalAmount}</p><select onchange="setR('${k}',this.value)"><option value="">-- राइडर चुनें --</option>${ro}</select><div style="display:flex;gap:5px;margin-top:6px"><button style="flex:1;padding:8px;background:#1e90ff;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Accepted')">Accept</button><button style="flex:1;padding:8px;background:#ffa502;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Out for Delivery')">भेजें</button><button style="flex:1;padding:8px;background:#2ed573;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Delivered')">Delivered</button></div></div>`;
+  });
+  document.getElementById('sOrd').innerText = ks.length;
+  document.getElementById('sSal').innerText = '₹' + sal;
+  document.getElementById('sPro').innerText = '₹' + pro;
+}
+loadAll();
 </script>
 </body>
-  </html>
-  
+</html>
