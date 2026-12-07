@@ -95,14 +95,13 @@ async function api(p, m='GET', b=null) {
   return r.json();
 }
 
-async function openRiderMap(phone) {
-  const cleanPhone = String(phone).trim();
-  const loc = await api('riderLocations/' + cleanPhone);
+async function openRiderMap(rName) {
+  const loc = await api('riderLocations/' + String(rName).trim());
   if(!loc || !loc.lat) {
-    return alert('⚠️ इस राइडर की लाइव लोकेशन अभी नहीं मिली। राइडर को अपने Delivery App में लॉगिन करके Location (GPS) Allow करने को कहें!');
+    return alert('⚠️ राइडर की लाइव लोकेशन अभी नहीं मिली। राइडर ऐप में GPS चालू करें!');
   }
-  const mapUrl = "https://google.com" + loc.lat + "," + loc.lng;
-  window.open(mapUrl, '_blank');
+  const mapUrl = "https://google.com" + "/?q=" + loc.lat + "," + loc.lng;
+  window.location.href = mapUrl;
 }
 
 async function saveRider() {
@@ -161,7 +160,7 @@ async function loadAll() {
     rL.innerHTML += `<div style="padding:10px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center">
       <div>🛵 <b>${rD[k].name}</b><br><small>📞 ${rD[k].phone} | पास: ${rD[k].pass}</small></div>
       <div style="display:flex;gap:6px">
-        <button type="button" onclick="openRiderMap('${rD[k].phone}')" style="background:#1e90ff;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:bold">📍 लोकेशन</button>
+        <button type="button" onclick="openRiderMap('${rD[k].name}')" style="background:#1e90ff;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:bold">📍 लोकेशन</button>
         <button type="button" onclick="del('riders/${k}')" style="background:#ff4757;color:#fff;border:none;padding:8px 10px;border-radius:6px">X</button>
       </div>
     </div>`;
