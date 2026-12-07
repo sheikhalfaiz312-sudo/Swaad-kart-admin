@@ -60,7 +60,7 @@
     </div>
   </div>
 </div>
-  <script>
+<script>
 const SECRET_PASS = "7860";
 const dbId = "swadkart-3ba69-default-rtdb";
 const DB = "https://" + dbId + ".firebaseio.com";
@@ -101,8 +101,8 @@ async function openRiderMap(phone) {
   if(!loc || !loc.lat) {
     return alert('⚠️ इस राइडर की लाइव लोकेशन अभी नहीं मिली। राइडर को अपने Delivery App में लॉगिन करके Location (GPS) Allow करने को कहें!');
   }
-  const mapLink = "https://google.com" + loc.lat + "," + loc.lng;
-  window.location.href = mapLink;
+  const mapUrl = "https://google.com" + loc.lat + "," + loc.lng;
+  window.open(mapUrl, '_blank');
 }
 
 async function saveRider() {
@@ -195,4 +195,3 @@ if(sessionStorage.getItem('adminAuth') === 'yes') loadAll();
 </script>
 </body>
 </html>
-
