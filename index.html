@@ -9,7 +9,7 @@
     header{background:#1e272e;color:#fff;padding:14px;text-align:center}
     .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;background:#2f3542;color:#fff;text-align:center}
     .stat-box{background:rgba(255,255,255,.1);padding:8px;border-radius:8px}.stat-box h3{margin:0;color:#2ed573}
-    .tabs{display:flex;background:#57606f}.tab{flex:1;padding:12px 4px;text-align:center;color:#fff;font-weight:bold;font-size:13px;cursor:pointer}
+    .tabs{display:flex;background:#57606f;overflow-x:auto}.tab{flex:1;padding:12px 4px;text-align:center;color:#fff;font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap}
     .tab.active{background:#1e272e;border-bottom:3px solid #2ed573}.container{padding:12px;max-width:600px;margin:auto}
     .box{background:#fff;padding:14px;border-radius:10px;margin-bottom:12px}
     input,select{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px}
@@ -30,7 +30,7 @@
 <div id="mainAdmin" style="display:none">
   <header>
     <h2 style="margin:0">👑 SwadKart Master Control</h2>
-    <small style="color:#2ed573">⚡ लाइव GPS + ऑर्डर सिस्टम</small>
+    <small style="color:#2ed573">⚡ लाइव GPS + कूपन + ऑर्डर सिस्टम</small>
     <button onclick="lockNow()" style="background:#ff4757;color:#fff;border:none;padding:3px 8px;border-radius:4px;font-size:11px;margin-left:8px">🔒 लॉक</button>
   </header>
   <div class="stats">
@@ -43,6 +43,7 @@
     <div class="tab" onclick="tab('t2',this)">🍲 मेनू</div>
     <div class="tab" onclick="tab('t3',this)">🏨 होटल्स</div>
     <div class="tab" onclick="tab('t4',this)">🛵 राइडर</div>
+    <div class="tab" onclick="tab('t5',this)">🎟️ ऑफर्स</div>
   </div>
   <div class="container">
     <div id="t1"><div id="oList" class="box">ऑर्डर्स लोड हो रहे हैं...</div></div>
@@ -58,9 +59,19 @@
       <div class="box"><h3 style="margin-top:0">🛵 राइडर जोड़ें</h3><input id="rNam" placeholder="राइडर का नाम"><input id="rPho" type="tel" placeholder="मोबाइल नंबर"><input id="rPas" placeholder="पासवर्ड बनाएं"><button class="btn" onclick="saveRider()">राइडर जोड़ें</button></div>
       <div class="box"><h4>🏍️ राइडर लिस्ट व लाइव लोकेशन</h4><div id="rList"></div></div>
     </div>
+    <div id="t5" style="display:none">
+      <div class="box">
+        <h3 style="margin-top:0">🎟️ नया ऑफर कूपन बनाएं</h3>
+        <input id="cCode" placeholder="कूपन कोड (जैसे: SWAD30 या TIKAMGARH50)" style="text-transform:uppercase">
+        <input id="cDisc" type="number" placeholder="कितने ₹ की छूट देनी है (जैसे: 30)">
+        <input id="cMin" type="number" placeholder="कम से कम कितने ₹ का ऑर्डर हो (जैसे: 120)">
+        <button class="btn" onclick="saveCoupon()">कूपन लाइव करें</button>
+      </div>
+      <div class="box"><h4>🎁 एक्टिव ऑफर कोड्स</h4><div id="cList"></div></div>
+    </div>
   </div>
 </div>
-<script>
+  <script>
 const SECRET_PASS = "7860";
 const dbId = "swadkart-3ba69-default-rtdb";
 const DB = "https://" + dbId + ".firebaseio.com";
@@ -81,7 +92,7 @@ if(sessionStorage.getItem('adminAuth') === 'yes') {
 }
 
 function tab(id, el) {
-  ['t1','t2','t3','t4'].forEach(x => document.getElementById(x).style.display = 'none');
+  ['t1','t2','t3','t4','t5'].forEach(x => document.getElementById(x).style.display = 'none');
   document.getElementById(id).style.display = 'block';
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
   el.classList.add('active');
@@ -97,11 +108,19 @@ async function api(p, m='GET', b=null) {
 
 async function openRiderMap(rName) {
   const loc = await api('riderLocations/' + String(rName).trim());
-  if(!loc || !loc.lat) {
-    return alert('⚠️ राइडर की लाइव लोकेशन अभी नहीं मिली। राइडर ऐप में GPS चालू करें!');
-  }
-  const mapUrl = "https://google.com" + "/?q=" + loc.lat + "," + loc.lng;
-  window.location.href = mapUrl;
+  if(!loc || !loc.lat) return alert('⚠️ राइडर की लाइव लोकेशन अभी नहीं मिली। राइडर ऐप में GPS चालू करें!');
+  window.location.href = "https://maps." + "https://google.com" + loc.lat + "," + loc.lng;
+}
+
+async function saveCoupon() {
+  const code = document.getElementById('cCode').value.trim().toUpperCase();
+  const discount = Number(document.getElementById('cDisc').value);
+  const minOrder = Number(document.getElementById('cMin').value) || 0;
+  if(!code || !discount) return alert('कूपन कोड और छूट की राशि भरें!');
+  await api('coupons/' + code, 'PUT', { code, discount, minOrder });
+  alert('✅ नया कूपन कोड (' + code + ') लाइव हो गया है!');
+  ['cCode','cDisc','cMin'].forEach(i => document.getElementById(i).value = '');
+  loadAll();
 }
 
 async function saveRider() {
@@ -152,7 +171,13 @@ async function setR(k, val) {
 
 async function loadAll() {
   if(sessionStorage.getItem('adminAuth') !== 'yes') return;
-  const [rD, hD, mD, oD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders')]);
+  const [rD, hD, mD, oD, cD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders'), api('coupons')]);
+  
+  const cL = document.getElementById('cList'); cL.innerHTML = '';
+  if(cD) Object.keys(cD).forEach(k => {
+    cL.innerHTML += `<p>🎟️ <b>${cD[k].code}</b> : ₹${cD[k].discount} छूट (Min ₹${cD[k].minOrder}) <button onclick="del('coupons/${k}')" style="background:#ff4757;color:#fff;border:none;padding:3px 8px;border-radius:4px">X</button></p>`;
+  }); else cL.innerHTML = '<small>अभी कोई कूपन नहीं बना है।</small>';
+
   ridersList = [];
   const rL = document.getElementById('rList'); rL.innerHTML = '';
   if(rD) Object.keys(rD).forEach(k => {
@@ -184,7 +209,7 @@ async function loadAll() {
     pro += isP ? Number(o.totalAmount || 0) : Math.round(Number(o.totalAmount || 0) * 0.15);
     const it = (o.items || []).map(i => `${i.name} (${i.kitchen}) - ₹${i.price}`).join('<br>');
     const ro = ridersList.map(r => `<option value="${r.name}|${r.phone}" ${o.deliveryBoy===r.name?'selected':''}>🛵 ${r.name}</option>`).join('');
-    oL.innerHTML += `<div class="order-card"><b>👤 ${o.customerName}</b> [${o.status}]<p>📞 ${o.customerPhone} | 📍 ${o.address}</p><div style="background:#f8f9fa;padding:6px">${it}</div><p style="color:#2ed573;font-weight:bold">बिल: ₹${o.totalAmount}</p><select onchange="setR('${k}',this.value)"><option value="">-- राइडर चुनें --</option>${ro}</select><div style="display:flex;gap:5px;margin-top:6px"><button style="flex:1;padding:8px;background:#1e90ff;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Accepted')">Accept</button><button style="flex:1;padding:8px;background:#ffa502;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Out for Delivery')">भेजें</button><button style="flex:1;padding:8px;background:#2ed573;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Delivered')">Delivered</button></div></div>`;
+    oL.innerHTML += `<div class="order-card"><b>👤 ${o.customerName}</b> (${o.paymentMode||'COD'}) [${o.status}]<p>📞 ${o.customerPhone} | 📍 ${o.address}</p><div style="background:#f8f9fa;padding:6px">${it}</div><p style="color:#2ed573;font-weight:bold">बिल: ₹${o.totalAmount}</p><select onchange="setR('${k}',this.value)"><option value="">-- राइडर चुनें --</option>${ro}</select><div style="display:flex;gap:5px;margin-top:6px"><button style="flex:1;padding:8px;background:#1e90ff;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Accepted')">Accept</button><button style="flex:1;padding:8px;background:#ffa502;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Out for Delivery')">भेजें</button><button style="flex:1;padding:8px;background:#2ed573;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Delivered')">Delivered</button></div></div>`;
   });
   document.getElementById('sOrd').innerText = ks.length;
   document.getElementById('sSal').innerText = '₹' + sal;
@@ -194,3 +219,4 @@ if(sessionStorage.getItem('adminAuth') === 'yes') loadAll();
 </script>
 </body>
 </html>
+
