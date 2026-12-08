@@ -17,6 +17,7 @@
     .order-card{background:#fff;padding:12px;border-radius:10px;margin-bottom:10px;border-left:5px solid #ffa502}
     .lock-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:#1e272e;z-index:999;display:flex;justify-content:center;align-items:center;padding:20px}
     .lock-box{background:#fff;padding:25px;border-radius:14px;width:100%;max-width:350px;text-align:center}
+    .file-label{display:block;background:#f1f2f6;border:2px dashed #1e90ff;color:#1e90ff;padding:12px;text-align:center;border-radius:8px;font-weight:bold;margin:6px 0;cursor:pointer}
   </style>
 </head>
 <body>
@@ -30,7 +31,7 @@
 <div id="mainAdmin" style="display:none">
   <header>
     <h2 style="margin:0">👑 SwadKart Master Control</h2>
-    <small style="color:#2ed573">⚡ लाइव GPS + कूपन + ऑर्डर सिस्टम</small>
+    <small style="color:#2ed573">⚡ लाइव GPS + गैलरी फोटो + कूपन</small>
     <button onclick="lockNow()" style="background:#ff4757;color:#fff;border:none;padding:3px 8px;border-radius:4px;font-size:11px;margin-left:8px">🔒 लॉक</button>
   </header>
   <div class="stats">
@@ -48,7 +49,18 @@
   <div class="container">
     <div id="t1"><div id="oList" class="box">ऑर्डर्स लोड हो रहे हैं...</div></div>
     <div id="t2" style="display:none">
-      <div class="box"><h3 style="margin-top:0">➕ खाना जोड़ें</h3><select id="mHot"><option value="SwadKart Personal Kitchen">⭐ SwadKart Personal Kitchen</option></select><select id="mCat"><option value="Thali">🍱 थाली</option><option value="Biryani">🍛 बिरयानी</option><option value="FastFood">🍔 फास्ट फूड</option></select><input id="mNam" placeholder="खाने का नाम"><input id="mDes" placeholder="विवरण"><input id="mPri" type="number" placeholder="कीमत ₹ में"><input id="mImg" placeholder="फोटो लिंक (वैकल्पिक)"><button class="btn" onclick="saveMenu()">मेनू में जोड़ें</button></div>
+      <div class="box">
+        <h3 style="margin-top:0">➕ खाना जोड़ें (गैलरी फोटो के साथ)</h3>
+        <select id="mHot"><option value="SwadKart Personal Kitchen">⭐ SwadKart Personal Kitchen</option></select>
+        <select id="mCat"><option value="Thali">🍱 थाली</option><option value="Biryani">🍛 बिरयानी</option><option value="FastFood">🍔 फास्ट फूड</option></select>
+        <input id="mNam" placeholder="खाने का नाम (जैसे: पनीर बटर मसाला)">
+        <input id="mDes" placeholder="विवरण (जैसे: फुल प्लेट, 4 रोटी)">
+        <input id="mPri" type="number" placeholder="कीमत ₹ में (जैसे: 150)">
+        <label class="file-label" for="mFile">📷 गैलरी से खाने की फ़ोटो चुनें</label>
+        <input type="file" id="mFile" accept="image/*" style="display:none" onchange="pickImg(this, 'mPrev', 'admin')">
+        <img id="mPrev" style="display:none;width:90px;height:90px;object-fit:cover;border-radius:10px;margin:6px auto">
+        <button class="btn" id="mSaveBtn" onclick="saveMenu()">मेनू में जोड़ें</button>
+      </div>
       <div class="box"><h4>📋 मेनू लिस्ट</h4><div id="mList"></div></div>
     </div>
     <div id="t3" style="display:none">
@@ -62,9 +74,9 @@
     <div id="t5" style="display:none">
       <div class="box">
         <h3 style="margin-top:0">🎟️ नया ऑफर कूपन बनाएं</h3>
-        <input id="cCode" placeholder="कूपन कोड (जैसे: SWAD30 या TIKAMGARH50)" style="text-transform:uppercase">
-        <input id="cDisc" type="number" placeholder="कितने ₹ की छूट देनी है (जैसे: 30)">
-        <input id="cMin" type="number" placeholder="कम से कम कितने ₹ का ऑर्डर हो (जैसे: 120)">
+        <input id="cCode" placeholder="कूपन कोड (जैसे: SWAD30)" style="text-transform:uppercase">
+        <input id="cDisc" type="number" placeholder="कितने ₹ की छूट (जैसे: 30)">
+        <input id="cMin" type="number" placeholder="कम से कम ऑर्डर ₹ (जैसे: 120)">
         <button class="btn" onclick="saveCoupon()">कूपन लाइव करें</button>
       </div>
       <div class="box"><h4>🎁 एक्टिव ऑफर कोड्स</h4><div id="cList"></div></div>
@@ -75,7 +87,31 @@
 const SECRET_PASS = "7860";
 const dbId = "swadkart-3ba69-default-rtdb";
 const DB = "https://" + dbId + ".firebaseio.com";
-let ridersList = [];
+let ridersList = [], pickedBase64 = "";
+
+function pickImg(input, prevId) {
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement('canvas');
+      const maxW = 350;
+      const scale = maxW / img.width;
+      canvas.width = maxW;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      pickedBase64 = canvas.toDataURL('image/jpeg', 0.7);
+      const prev = document.getElementById(prevId);
+      prev.src = pickedBase64;
+      prev.style.display = 'block';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
 
 function unlockAdmin() {
   if(document.getElementById('adminPassIn').value.trim() === SECRET_PASS) {
@@ -152,11 +188,13 @@ async function saveMenu() {
   const name = document.getElementById('mNam').value.trim();
   const desc = document.getElementById('mDes').value.trim();
   const price = Number(document.getElementById('mPri').value);
-  const image = document.getElementById('mImg').value.trim();
   if(!name || !price) return alert('नाम और कीमत भरें!');
-  await api('menu', 'POST', {type: hotelName.includes('SwadKart')?'Personal Kitchen':'Partner Hotel', hotelName, category, name, desc: desc||'ताज़ा खाना', price, image});
-  alert('✅ खाना जुड़ गया!');
-  ['mNam','mDes','mPri','mImg'].forEach(i => document.getElementById(i).value = '');
+  const btn = document.getElementById('mSaveBtn'); btn.innerText = 'फ़ोटो सेव हो रही है...';
+  await api('menu', 'POST', {type: hotelName.includes('SwadKart')?'Personal Kitchen':'Partner Hotel', hotelName, category, name, desc: desc||'ताज़ा खाना', price, image: pickedBase64});
+  alert('✅ खाना और फ़ोटो मेनू में जुड़ गए!');
+  ['mNam','mDes','mPri','mFile'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('mPrev').style.display = 'none';
+  pickedBase64 = ""; btn.innerText = 'मेनू में जोड़ें';
   loadAll();
 }
 
@@ -172,7 +210,6 @@ async function setR(k, val) {
 async function loadAll() {
   if(sessionStorage.getItem('adminAuth') !== 'yes') return;
   const [rD, hD, mD, oD, cD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders'), api('coupons')]);
-  
   const cL = document.getElementById('cList'); cL.innerHTML = '';
   if(cD) Object.keys(cD).forEach(k => {
     cL.innerHTML += `<p>🎟️ <b>${cD[k].code}</b> : ₹${cD[k].discount} छूट (Min ₹${cD[k].minOrder}) <button onclick="del('coupons/${k}')" style="background:#ff4757;color:#fff;border:none;padding:3px 8px;border-radius:4px">X</button></p>`;
