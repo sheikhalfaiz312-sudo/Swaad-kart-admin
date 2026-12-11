@@ -48,6 +48,7 @@
     <div class="tab" onclick="tab('t4',this)">🛵 राइडर</div>
     <div class="tab" onclick="tab('t5',this)">🎟️ ऑफर्स</div>
     <div class="tab" onclick="tab('t7',this)">⚙️ सेटिंग्स</div>
+    <div class="tab" onclick="tab('t8',this)">👥 कस्टमर्स</div>
   </div>
   <div class="container">
     <div id="t1"><div id="oList" class="box">लाइव ऑर्डर्स लोड हो रहे हैं...</div></div>
@@ -57,6 +58,7 @@
         <h3 style="margin-top:0">➕ खाना जोड़ें</h3>
         <select id="mHot"><option value="SwadKart Personal Kitchen">⭐ SwadKart Personal Kitchen</option></select>
         <select id="mCat"><option value="Thali">🍱 थाली</option><option value="Biryani">🍛 बिरयानी</option><option value="FastFood">🍔 फास्ट फूड</option></select>
+        <select id="mVeg"><option value="veg">🟢 Pure Veg (शाकाहारी)</option><option value="nonveg">🔴 Non-Veg (मांसाहारी)</option></select>
         <input id="mNam" placeholder="खाने का नाम"><input id="mDes" placeholder="विवरण">
         <input id="mPri" type="number" placeholder="कीमत ₹ में">
         <label class="file-label" for="mFile">📷 गैलरी से खाने की फ़ोटो चुनें</label>
@@ -88,6 +90,7 @@
   </div>
     </div>
   </div>
+  <div id="t8" style="display:none"><div class="box"><h4>👥 रजिस्टर्ड कस्टमर्स लिस्ट</h4><div id="custList">लोड हो रहा है...</div></div></div>
 </div>
   <script>
 const SECRET_PASS = "7860";
@@ -137,7 +140,7 @@ if(sessionStorage.getItem('adminAuth') === 'yes') {
 }
 
 function tab(id, el) {
-  ['t1','t2','t3','t4','t5','t6','t7'].forEach(x => document.getElementById(x).style.display = 'none');
+  ['t1','t2','t3','t4','t5','t6','t7','t8'].forEach(x => document.getElementById(x).style.display = 'none');
   document.getElementById(id).style.display = 'block';
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
   el.classList.add('active'); loadAll();
