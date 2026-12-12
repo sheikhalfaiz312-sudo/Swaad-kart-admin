@@ -60,7 +60,8 @@
         <select id="mCat"><option value="Thali">🍱 थाली</option><option value="Biryani">🍛 बिरयानी</option><option value="FastFood">🍔 फास्ट फूड</option></select>
         <select id="mVeg"><option value="veg">🟢 Pure Veg (शाकाहारी)</option><option value="nonveg">🔴 Non-Veg (मांसाहारी)</option></select>
         <input id="mNam" placeholder="खाने का नाम"><input id="mDes" placeholder="विवरण">
-        <input id="mPri" type="number" placeholder="कीमत ₹ में">
+        <input id="mHalfPri" type="number" placeholder="Half प्लेट कीमत ₹ (अगर न हो तो खाली छोड़ें)">
+<input id="mPri" type="number" placeholder="Full प्लेट / मुख्य कीमत ₹ में">
         <label class="file-label" for="mFile">📷 गैलरी से खाने की फ़ोटो चुनें</label>
         <input type="file" id="mFile" accept="image/*" style="display:none" onchange="pickImg(this, 'mPrev')">
         <img id="mPrev" style="display:none;width:90px;height:90px;object-fit:cover;border-radius:10px;margin:6px auto">
@@ -188,11 +189,11 @@ async function saveHotel() {
 }
 
 async function saveMenu() {
-  const hotelName = document.getElementById('mHot').value, category = document.getElementById('mCat').value, name = document.getElementById('mNam').value.trim(), desc = document.getElementById('mDes').value.trim(), price = Number(document.getElementById('mPri').value);
-  if(!name || !price) return alert('नाम और कीमत भरें!');
+  const hotelName = document.getElementById('mHot').value, category = document.getElementById('mCat').value, vegType = document.getElementById('mVeg').value, name = document.getElementById('mNam').value.trim(), desc = document.getElementById('mDes').value.trim(), halfPrice = Number(document.getElementById('mHalfPri').value) || 0, price = Number(document.getElementById('mPri').value);
+  if(!name || !price) return alert('नाम और Full कीमत भरें!');
   const btn = document.getElementById('mSaveBtn'); btn.innerText = 'सेव हो रहा है...';
-  await api('menu', 'POST', {type: hotelName.includes('SwadKart')?'Personal Kitchen':'Partner Hotel', hotelName, category, name, desc: desc||'ताज़ा खाना', price, image: pickedBase64, inStock: true});
-  alert('✅ खाना जुड़ गया!'); ['mNam','mDes','mPri','mFile'].forEach(i => document.getElementById(i).value = '');
+  await api('menu', 'POST', {type: hotelName.includes('SwadKart')?'Personal Kitchen':'Partner Hotel', hotelName, category, vegType, name, desc: desc||'ताज़ा खाना', halfPrice, price, image: pickedBase64, inStock: true});
+  alert('✅ खाना जुड़ गया!'); ['mNam','mDes','mHalfPri','mPri','mFile'].forEach(i => document.getElementById(i).value = '');
   document.getElementById('mPrev').style.display = 'none'; pickedBase64 = ""; btn.innerText = 'मेनू में जोड़ें'; loadAll();
 }
 
@@ -205,7 +206,12 @@ async function setR(k, val) {
 
 async function loadAll() {
   if(sessionStorage.getItem('adminAuth') !== 'yes') return;
-  const [rD, hD, mD, oD, cD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders'), api('coupons')]);
+  const [rD, hD, mD, oD, cD, sD, custD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders'), api('coupons'), api('appSettings'), api('customers')]);
+if(sD) { document.getElementById('appOpenSel').value = sD.isOpen === false ? 'closed' : 'open'; document.getElementById('appNoticeIn').value = sD.notice || ''; document.getElementById('appMinOrdIn').value = sD.minOrder || 99; }
+const cuL = document.getElementById('custList'); cuL.innerHTML = '';
+if(custD) Object.values(custD).forEach(u => { cuL.innerHTML += `<p style="border-bottom:1px solid #eee;padding:6px 0">👤 <b>${u.name}</b> • 📞 <a href="tel:${u.phone}">${u.phone}</a><br><small>📍 ${u.address}</small></p>`; });
+else cuL.innerHTML = 'अभी कोई कस्टमर रजिस्टर नहीं हुआ है।';
+  
   const cL = document.getElementById('cList'); cL.innerHTML = '';
   if(cD) Object.keys(cD).forEach(k => { cL.innerHTML += `<p>🎟️ <b>${cD[k].code}</b> : ₹${cD[k].discount} छूट (Min ₹${cD[k].minOrder}) <button onclick="del('coupons/${k}')">X</button></p>`; });
 
@@ -263,7 +269,8 @@ async function loadAll() {
     } else {
       activeCnt++;
       const ro = ridersList.map(r => `<option value="${r.name}|${r.phone}" ${o.deliveryBoy===r.name?'selected':''}>🛵 ${r.name}</option>`).join('');
-      oL.innerHTML += `<div class="order-card"><b>👤 ${o.customerName}</b> (${o.paymentMode||'COD'}) [${o.status}]<p>📞 ${o.customerPhone} | 📍 ${o.address}</p><div style="background:#f8f9fa;padding:6px">${it}</div><p style="color:#2ed573;font-weight:bold">बिल: ₹${o.totalAmount}</p><select onchange="setR('${k}',this.value)"><option value="">-- राइडर चुनें --</option>${ro}</select><div style="display:flex;gap:5px;margin-top:6px"><button style="flex:1;padding:8px;background:#1e90ff;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Accepted')">Accept</button><button style="flex:1;padding:8px;background:#ffa502;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Out for Delivery')">भेजें</button><button style="flex:1;padding:8px;background:#2ed573;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Delivered')">Delivered</button></div></div>`;
+      oL.innerHTML += `<div class="order-card"><b>👤 ${o.customerName}</b> (${o.paymentMode||'COD'}${o.utrNo ? ' | UTR: ' + o.utrNo : ''})[${o.status}]<p>
+      📞 ${o.customerPhone} | 📍 ${o.address}</p><div style="background:#f8f9fa;padding:6px">${it}</div><p style="color:#2ed573;font-weight:bold">बिल: ₹${o.totalAmount}</p><select onchange="setR('${k}',this.value)"><option value="">-- राइडर चुनें --</option>${ro}</select><div style="display:flex;gap:5px;margin-top:6px"><button style="flex:1;padding:8px;background:#1e90ff;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Accepted')">Accept</button><button style="flex:1;padding:8px;background:#ffa502;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Out for Delivery')">भेजें</button><button style="flex:1;padding:8px;background:#2ed573;color:#fff;border:none;border-radius:5px" onclick="st('${k}','Delivered')">Delivered</button></div></div>`;
     }
   });
   if(activeCnt === 0) oL.innerHTML = '<div class="box">कोई नया लाइव ऑर्डर नहीं है। पुराने ऑर्डर <b>📜 रिकॉर्ड</b> में हैं।</div>';
