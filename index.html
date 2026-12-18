@@ -70,7 +70,8 @@
       <div class="box"><h4>📋 मेनू लिस्ट</h4><div id="mList"></div></div>
     </div>
     <div id="t3" style="display:none">
-      <div class="box"><h3 style="margin-top:0">🏨 होटल जोड़ें</h3><input id="hNam" placeholder="होटल का नाम"><input id="hPho" type="tel" placeholder="मोबाइल नंबर"><input id="hCom" type="number" placeholder="कमीशन %"><input id="hPas" placeholder="पासवर्ड बनाएं"><button class="btn" onclick="saveHotel()">होटल जोड़ें</button></div>
+      <div class="box"><h3 style="margin-top:0">🏨 होटल जोड़ें</h3><input id="hNam" placeholder="होटल का नाम"><input type="file" id="hLogoFile" accept="image/*" onchange="pickHLogo(event)" style="border:1px dashed #ffa502;padding:6px">
+        <input id="hPho" type="tel" placeholder="मोबाइल नंबर"><input id="hCom" type="number" placeholder="कमीशन %"><input id="hPas" placeholder="पासवर्ड बनाएं"><button class="btn" onclick="saveHotel()">होटल जोड़ें</button></div>
       <div class="box"><h4>🏢 जुड़े होटल्स</h4><div id="hList"></div></div>
     </div>
     <div id="t4" style="display:none">
@@ -181,11 +182,20 @@ async function saveRider() {
   alert('✅ राइडर जुड़ गया!'); ['rNam','rPho','rPas'].forEach(i => document.getElementById(i).value = ''); loadAll();
 }
 
+let pickedHLogo = "";
+function pickHLogo(e) {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => { const img = new Image(); img.src = ev.target.result; img.onload = () => { const c = document.createElement('canvas'); c.width = 180; c.height = 180; c.getContext('2d').drawImage(img, 0, 0, 180, 180); pickedHLogo = c.toDataURL('image/jpeg', 0.75); }; };
+  r.readAsDataURL(f);
+}
+
 async function saveHotel() {
-  const name = document.getElementById('hNam').value.trim(), phone = document.getElementById('hPho').value.trim(), commission = Number(document.getElementById('hCom').value) || 15, pass = document.getElementById('hPas').value.trim();
+  const name = document.getElementById('hNam').value.trim(), phone = document.getElementById('hPho').value.trim(), commission = Number(document.getElementById('hCom').value) || 0, pass = document.getElementById('hPas').value.trim();
   if(!name || !phone || !pass) return alert('सब भरें!');
-  await api('hotels', 'POST', {name, phone, commission, pass});
-  alert('✅ होटल जुड़ गया!'); ['hNam','hPho','hCom','hPas'].forEach(i => document.getElementById(i).value = ''); loadAll();
+  await api('hotels', 'POST', {name, phone, commission, pass, isOpen: true, logo: pickedHLogo});
+  alert('✅ होटल जुड़ गया!'); ['hNam','hPho','hCom','hPas','hLogoFile'].forEach(i => { if(document.getElementById(i)) document.getElementById(i).value = ''; });
+  pickedHLogo = ""; loadAll();
 }
 
 async function saveMenu() {
