@@ -88,6 +88,7 @@
     <select id="appOpenSel"><option value="open">🟢 ऐप चालू है</option><option value="closed">🔴 ऐप बंद है</option></select>
     <input id="appNoticeIn" placeholder="लाइव नोटिस पट्टी का संदेश">
     <input id="appMinOrdIn" type="number" placeholder="Min ऑर्डर ₹ (जैसे: 99)">
+    <input id="appPinsIn" placeholder="चालू शहरों के पिन कोड (जैसे: 472001, 470001)">
     <button class="btn" onclick="saveSettings()">सेटिंग्स सेव करें</button>
   </div>
     </div>
@@ -158,8 +159,8 @@ async function api(p, m='GET', b=null) {
 async function saveSettings() {
   const isOpen = document.getElementById('appOpenSel').value === 'open';
   const notice = document.getElementById('appNoticeIn').value.trim();
-  const minOrder = Number(document.getElementById('appMinOrdIn').value) || 99;
-  await api('appSettings', 'PUT', { isOpen, notice, minOrder });
+    const minOrder = Number(document.getElementById('appMinOrdIn').value) || 99, allowedPins = document.getElementById('appPinsIn').value.trim() || '472001';
+  await api('appSettings', 'PUT', { isOpen, notice, minOrder, allowedPins });
   alert('✅ सेटिंग्स सेव हो गईं!');
 }
     
@@ -218,6 +219,7 @@ async function loadAll() {
   if(sessionStorage.getItem('adminAuth') !== 'yes') return;
   const [rD, hD, mD, oD, cD, sD, custD] = await Promise.all([api('riders'), api('hotels'), api('menu'), api('orders'), api('coupons'), api('appSettings'), api('customers')]);
 if(sD) { document.getElementById('appOpenSel').value = sD.isOpen === false ? 'closed' : 'open'; document.getElementById('appNoticeIn').value = sD.notice || ''; document.getElementById('appMinOrdIn').value = sD.minOrder || 99; }
+  document.getElementById('appPinsIn').value = sD.allowedPins || '472001';
 const cuL = document.getElementById('custList'); cuL.innerHTML = '';
 if(custD) Object.values(custD).forEach(u => { cuL.innerHTML += `<p style="border-bottom:1px solid #eee;padding:6px 0">👤 <b>${u.name}</b> • 📞 <a href="tel:${u.phone}">${u.phone}</a><br><small>📍 ${u.address}</small></p>`; });
 else cuL.innerHTML = 'अभी कोई कस्टमर रजिस्टर नहीं हुआ है।';
